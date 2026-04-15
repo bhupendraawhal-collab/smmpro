@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMMPro — Time-Limited Access Keys</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, query, orderBy, doc, updateDoc, getDoc, setDoc, where, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+        const firebaseConfig = {
+  apiKey: "AIzaSyA7DixVcqvRvGDH50xOa9raGmU8O4trEjs",
+  authDomain: "smmpro-graph.firebaseapp.com",
+  projectId: "smmpro-graph",
+  storageBucket: "smmpro-graph.firebasestorage.app",
+  messagingSenderId: "698555639570",
+  appId: "1:698555639570:web:314b0ad0d27f82ffef35cb",
+  measurementId: "G-YXKS989P01"
+};
+
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        window.db = db;
+        window.collection = collection;
+        window.addDoc = addDoc;
+        window.getDocs = getDocs;
+        window.query = query;
+        window.orderBy = orderBy;
+        window.doc = doc;
+        window.updateDoc = updateDoc;
+        window.getDoc = getDoc;
+        window.setDoc = setDoc;
+        window.where = where;
+        window.deleteDoc = deleteDoc;
+    </script>
+    <style>
+        :root{
+            --bg:#0a0c10;
+            --surface:#12151c;
+            --surface2:#1a1f2b;
+            --border:#ffffff12;
+            --accent:#3b82f6;
+            --accent2:#22d3ee;
+            --accent3:#a78bfa;
+            --green:#10b981;
+            --orange:#f59e0b;
+            --red:#ef4444;
+            --text:#f1f5f9;
+            --muted:#64748b;
+            --muted2:#94a3b8;
+            --font:'DM Sans',sans-serif;
+            --mono:'Space Mono',monospace;
+            --r:10px;
+            --r2:14px;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh}
+        body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 20% 20%,#3b82f620,transparent),radial-gradient(ellipse 50% 50% at 80% 80%,#a78bfa18,transparent);pointer-events:none;z-index:0}
+        .layout{display:flex;min-height:100vh;position:relative;z-index:1}
+        .sidebar{width:240px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;height:100vh;z-index:10}
+        .logo{padding:24px 20px 20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+        .logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent3));border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;color:#fff}
+        .logo-text{font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:-0.5px}
+        .logo-text span{color:var(--accent2)}
+        .nav{padding:16px 12px;flex:1;display:flex;flex-direction:column;gap:4px}
+        .nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r);cursor:pointer;color:var(--muted2);font-size:13px;transition:.15s;border:1px solid transparent;text-decoration:none}
+        .nav-item:hover{background:var(--surface2);color:var(--text)}
+        .nav-item.active{background:linear-gradient(135deg,#3b82f618,#a78bfa12);color:var(--text);border-color:var(--border)}
+        .sidebar-footer{padding:16px 12px;border-top:1px solid var(--border)}
+        .balance-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px}
+        .balance-label{font-size:11px;color:var(--muted);text-transform:uppercase;font-family:var(--mono)}
+        .balance-val{font-size:20px;font-weight:600;color:var(--accent2);font-family:var(--mono);margin-top:4px}
+        .main{margin-left:240px;flex:1;padding:28px 30px;min-height:100vh}
+        .page{display:none;animation:fadeIn .25s ease}
+        .page.active{display:block}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+        .page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+        .page-title{font-size:20px;font-weight:600}
+        .page-subtitle{font-size:13px;color:var(--muted);margin-top:2px}
+        .header-badge{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--muted2);font-family:var(--mono)}
+        .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+        .metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:18px;transition:.2s}
+        .metric:hover{border-color:var(--accent)40;transform:translateY(-1px)}
+        .m-label{font-size:11px;color:var(--muted);text-transform:uppercase;font-family:var(--mono);margin-bottom:8px}
+        .m-val{font-size:26px;font-weight:600;font-family:var(--mono)}
+        .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:16px}
+        .card-title{font-size:14px;font-weight:500;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+        .tbl{width:100%;border-collapse:collapse}
+        .tbl th{font-size:11px;text-transform:uppercase;color:var(--muted);font-family:var(--mono);padding:8px 12px;border-bottom:1px solid var(--border);text-align:left}
+        .tbl td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--muted2);font-size:13px}
+        .tbl tr:hover td{background:var(--surface2);color:var(--text)}
+        .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-family:var(--mono)}
+        .badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+        .badge-success{background:#10b98120;color:#10b981;border:1px solid #10b98130}
+        .badge-info{background:#3b82f620;color:#3b82f6;border:1px solid #3b82f630}
+        .badge-warning{background:#f59e0b20;color:#f59e0b}
+        .badge-danger{background:#ef444420;color:#ef4444}
+        .form-group{margin-bottom:16px}
+        .form-label{font-size:12px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;margin-bottom:6px;display:block}
+        input,select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;color:var(--text);font-family:var(--font);font-size:13px;outline:none}
+        input:focus,select:focus{border-color:var(--accent)}
+        .btn{padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+        .btn-primary{background:var(--accent);color:#fff}
+        .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+        .btn-success{background:var(--green);color:#fff}
+        .btn-danger{background:var(--red);color:#fff}
+        .template-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r2);padding:15px;margin-bottom:12px;cursor:pointer;transition:0.2s}
+        .template-card:hover{background:var(--surface);border-color:var(--accent);transform:translateY(-2px)}
+        .template-card h4{color:var(--accent2);margin-bottom:8px}
+        .template-card p{font-size:12px;color:var(--muted)}
+        .back-link{display:inline-block;margin-bottom:16px;cursor:pointer;color:var(--accent2);font-size:13px}
+        .back-link:hover{text-decoration:underline}
+        #toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:#fff;padding:12px 20px;border-radius:var(--r);transform:translateY(80px);opacity:0;transition:.3s;z-index:999}
+        #toast.show{transform:translateY(0);opacity:1}
+        .flex-between{display:flex;justify-content:space-between;align-items:center}
+        .user-row{display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px}
+        .warning-banner{background:var(--red);color:white;padding:10px;border-radius:var(--r);margin-bottom:16px;text-align:center}
+        .template-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;margin-top:16px}
+        .settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+        .id-fields-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-top:12px}
+        .access-key-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px;margin-bottom:16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+        .access-key-box input{flex:2}
+        .free-orders-badge{background:var(--accent);color:white;padding:4px 12px;border-radius:20px;font-size:12px}
+        .inline-input{width:80px;margin-left:8px;padding:4px;border-radius:4px;background:var(--surface);border:1px solid var(--border);color:white}
+        .api-status-box{padding:10px;border-radius:var(--r);margin-top:10px;display:none;font-size:12px}
+        .api-status-box.ok{background:#10b98120;color:#10b981;border:1px solid #10b98130}
+        .api-status-box.err{background:#ef444420;color:#ef4444;border:1px solid #ef444430}
+        .svc-info-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border)}
+        .spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.8s linear infinite}
+        @keyframes spin{to{transform:rotate(360deg)}}
+    </style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo"><div class="logo-icon">S</div><div class="logo-text">SMM<span>Pro</span></div></div>
+        <nav class="nav" id="mainNav">
+            <a class="nav-item" onclick="showPage('home', event)">🏠 Dashboard</a>
+            <a class="nav-item" onclick="showPage('order', event)">📦 New Order</a>
+            <a class="nav-item" onclick="showPage('bulk', event)">📋 Bulk Orders</a>
+            <a class="nav-item" onclick="showPage('history', event)">🕒 Order History</a>
+            <a class="nav-item" onclick="showPage('settings', event)">⚙️ Settings</a>
+            <a class="nav-item" id="adminNavItem" style="display:none" onclick="showPage('admin', event)">👑 Admin Panel</a>
+        </nav>
+        <div class="sidebar-footer"><div class="balance-card"><div class="balance-label">Panel Balance</div><div class="balance-val" id="sidebar-balance">₹ 0</div></div></div>
+    </div>
+    <div class="main">
+        <!-- Dashboard -->
+        <div id="home" class="page active">
+            <div class="page-header"><div><div class="page-title">Dashboard</div><div class="page-subtitle">Cloud-powered analytics with real SMM API</div></div><div class="header-badge" id="panel-status-badge">☁️ Firebase Ready</div></div>
+            <div class="metrics">
+                <div class="metric"><div class="m-label">Panel Balance</div><div class="m-val" id="dash-balance">₹0</div></div>
+                <div class="metric"><div class="m-label">Total Orders</div><div class="m-val" id="dash-total">0</div></div>
+                <div class="metric"><div class="m-label">Success Rate</div><div class="m-val" id="dash-rate">0%</div></div>
+                <div class="metric"><div class="m-label">Active Orders</div><div class="m-val" id="dash-active">0</div></div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔌 API Connection Status</div>
+                <div id="apiConnectionStatus">Not configured. Go to Settings to add your SMM Panel API.</div>
+            </div>
+            <div class="grid2">
+                <div class="card"><div class="card-title">📊 Orders (Last 7 days)</div><div class="chart-wrap"><canvas id="homeChart"></canvas></div></div>
+                <div class="card"><div class="card-title">🍩 Platform Share</div><div class="chart-wrap" style="height:160px"><canvas id="donutChart"></canvas></div></div>
+            </div>
+            <div class="card"><div class="card-title">🕒 Recent Orders</div><table class="tbl" id="recent-table"><thead><tr><th>Order Name</th><th>Template</th><th>Status</th></tr></thead><tbody></tbody></table></div>
+        </div>
+        <!-- New Order -->
+        <div id="order" class="page">
+            <div class="page-header"><div><div class="page-title">Organic Drip Planner</div><div class="page-subtitle">Template selection required. First 3 orders free!</div></div></div>
+            <div id="authWarning" class="warning-banner" style="display:none">⛔ Your account is not authorized. Please contact admin.</div>
+            <div id="accessWarning" class="warning-banner" style="display:none">⚠️ Your access has expired or you have used your 3 free orders. Please redeem an Access Key to continue.</div>
+            <div id="accessStatus" style="margin-bottom:16px;color:var(--muted)"></div>
+            
+            <!-- Access Key Redeem Box -->
+            <div class="access-key-box">
+                <span>🔑 Redeem Access Key:</span>
+                <input type="text" id="accessKeyInput" placeholder="Enter access key">
+                <button class="btn btn-success" onclick="redeemAccessKey()">Redeem</button>
+            </div>
+            
+            <div class="template-selector" style="background:var(--surface2);border-radius:var(--r);padding:8px 12px;margin-bottom:12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+                <span>📁 Select Template (Required):</span>
+                <select id="templateSelect" onchange="loadTemplateFromFirebase()" style="flex:2"><option value="">-- Select a Template --</option></select>
+                <button class="btn btn-secondary" onclick="saveTemplateToFirebase()">💾 Save Current as Template</button>
+            </div>
+            <div class="template-name-input" style="display:flex;gap:10px;margin-bottom:12px">
+                <input type="text" id="templateName" placeholder="Template Name (e.g., 'Summer Campaign')">
+                <small style="color:var(--muted)">Name for saving template</small>
+            </div>
+            <div class="stats-grid" style="display:flex; gap:12px; margin-bottom:20px">
+                <div class="metric"><div class="m-label">Steps</div><div class="m-val" id="stepCounter">0</div></div>
+                <div class="metric"><div class="m-label">Logic</div><div class="m-val" id="activeLogicDisplay">LINEAR</div></div>
+                <div class="metric"><div class="m-label">Duration</div><div class="m-val" id="displayFinalHours">0h</div></div>
+            </div>
+            <form id="dripForm" onsubmit="event.preventDefault(); generateAll();">
+                <div class="card">
+                    <div style="display:grid; grid-template-columns:2fr 1fr; gap:12px; margin-bottom:12px">
+                        <input type="url" id="targetUrl" placeholder="Target URL *" required>
+                        <select id="graphLogic"><option value="linear">Linear</option><option value="sigmoid">S-Curve</option><option value="gaussian">Gaussian</option><option value="timebased">Time-Based</option></select>
+                    </div>
+                    <div class="grid2" style="gap:12px">
+                        <div class="input-group"><div class="form-label">VIEWS</div><input type="number" id="totalHours" placeholder="Total Hours"><input type="number" id="targetViews" placeholder="Total Views"><input type="number" id="minViews" placeholder="Min/Step" value="50"><input type="number" id="maxViews" placeholder="Max/Step" value="300"></div>
+                        <div class="input-group"><div class="flex-between"><span class="form-label">GAP (min)</span><label><input type="checkbox" id="autoGapToggle" checked onchange="toggleGap()"> Auto</label></div><input type="number" id="minGap" placeholder="Min" disabled><input type="number" id="maxGap" placeholder="Max" disabled></div>
+                        <div class="input-group"><div class="form-label">❤️ LIKES</div><input type="number" id="totalLikes" placeholder="Total"><div style="display:flex; gap:6px"><input type="number" id="minLikes" placeholder="Min"><input type="number" id="maxLikes" placeholder="Max"></div><div id="lSteps" class="step-badge">Steps: 0</div><button type="button" class="btn-secondary" style="margin-top:6px" onclick="refreshMetric('l')">🔄 Sync</button></div>
+                        <div class="input-group"><div class="form-label">🔁 SHARES</div><input type="number" id="totalShares" placeholder="Total"><div><input type="number" id="minShares" placeholder="Min"><input type="number" id="maxShares" placeholder="Max"></div><div id="shSteps" class="step-badge">Steps: 0</div><button type="button" class="btn-secondary" onclick="refreshMetric('sh')">🔄 Sync</button></div>
+                        <div class="input-group"><div class="form-label">📌 SAVES</div><input type="number" id="totalSaves" placeholder="Total"><div><input type="number" id="minSaves" placeholder="Min"><input type="number" id="maxSaves" placeholder="Max"></div><div id="svSteps" class="step-badge">Steps: 0</div><button type="button" class="btn-secondary" onclick="refreshMetric('sv')">🔄 Sync</button></div>
+                        <div class="input-group"><div class="form-label">💬 COMMENTS</div><input type="number" id="totalComments" placeholder="Total"><div><input type="number" id="minComments" placeholder="Min"><input type="number" id="maxComments" placeholder="Max"></div><div id="cSteps" class="step-badge">Steps: 0</div><button type="button" class="btn-secondary" onclick="refreshMetric('c')">🔄 Sync</button></div>
+                    </div>
+                    <button type="submit" class="btn btn-primary" style="width:100%; margin-top:16px">🚀 Generate Plan</button>
+                </div>
+            </form>
+            <div class="action-bar" id="actionBar" style="display:flex; gap:12px; margin:12px 0">
+                <button class="btn btn-success" onclick="confirmOrder()">✅ Confirm & Send to SMM Panel</button>
+                <button class="btn btn-secondary" onclick="resetAll()">🗑️ Reset All</button>
+            </div>
+            <div class="order-name-field" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
+                <div class="form-label">Order Name (for history)</div>
+                <input type="text" id="orderName" placeholder="e.g., 'Campaign 1' or leave blank to use template name">
+            </div>
+            <div class="card"><div class="card-title">📈 Drip Graph</div><div style="height:380px"><canvas id="dripChart"></canvas></div></div>
+            <div class="card" id="historyContainer" style="display:none"><div class="card-title">📋 Delivery Schedule</div><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Step</th><th>Time</th><th>Gap</th><th>Views</th><th>Likes</th><th>Shares</th><th>Saves</th><th>Comments</th></tr></thead><tbody id="scheduleBody"></tbody></table></div></div>
+        </div>
+        <!-- Bulk Orders -->
+        <div id="bulk" class="page"><div class="page-header"><div><div class="page-title">Bulk Orders</div></div></div><div class="grid2"><div class="card"><textarea id="bulkInput" rows="10" placeholder="URL | Service | Quantity"></textarea><button class="btn btn-primary" onclick="submitBulk()">Submit Bulk</button></div><div class="card"><div id="bulkPreview"></div></div></div></div>
+        <!-- Order History + Template Documents -->
+        <div id="history" class="page">
+            <div class="page-header"><div><div class="page-title">Template Documents & Order History</div><div class="page-subtitle">Click on any template to see all orders linked to it</div></div></div>
+            <div class="card">
+                <div class="card-title">📁 Your Templates (Click to view orders)</div>
+                <div id="templatesListContainer" class="template-grid">Loading templates...</div>
+            </div>
+            <div class="card">
+                <div class="card-title">📋 All Orders (Recent)</div>
+                <table class="tbl" id="historyTable"><thead><tr><th>Order Name</th><th>Template</th><th>URL</th><th>Qty</th><th>Status</th><th>Date</th></tr></thead><tbody id="historyBody"></tbody></table>
+            </div>
+        </div>
+        <!-- Template Detail Page -->
+        <div id="templateDetail" class="page">
+            <div class="page-header"><div><div class="page-title" id="detailTemplateName">Template Orders</div><div class="page-subtitle">All orders placed using this template</div></div></div>
+            <div class="back-link" onclick="showPage('history', event)">← Back to History</div>
+            <div class="card">
+                <div class="card-title">📄 Template Info</div>
+                <div id="templateInfo"></div>
+            </div>
+            <div class="card">
+                <div class="card-title">🛒 Orders</div>
+                <table class="tbl"><thead><tr><th>Order Name</th><th>URL</th><th>Quantity</th><th>Status</th><th>Date</th></tr></thead><tbody id="detailOrdersBody"></tbody></table>
+            </div>
+        </div>
+        <!-- Admin Panel with Time-Limited Access -->
+        <div id="admin" class="page">
+            <div class="page-header"><div><div class="page-title">Admin Panel</div><div class="page-subtitle">Manage users, authorization & time-limited access keys</div></div></div>
+            <div class="card">
+                <div class="card-title">🔑 Generate Access Key (with expiry)</div>
+                <div class="flex-between" style="gap:10px; flex-wrap:wrap">
+                    <div style="display:flex; gap:8px; align-items:center">
+                        <span>Valid for (days):</span>
+                        <input type="number" id="keyValidDays" value="30" style="width:80px" class="inline-input">
+                        <button class="btn btn-primary" onclick="generateAccessKey()">➕ Generate Key</button>
+                    </div>
+                    <button class="btn btn-secondary" onclick="loadAccessKeysList()">🔄 Refresh Keys</button>
+                </div>
+                <div id="accessKeysList" style="margin-top:16px; max-height:200px; overflow-y:auto">
+                    <p>Click refresh to load keys...</p>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">👥 Registered Users</div>
+                <div id="usersList">Loading users...</div>
+            </div>
+            <div class="card">
+                <div class="card-title">ℹ️ Info</div>
+                <p>• First user becomes admin automatically.</p>
+                <p>• Each user gets 3 free orders by default. After that, they need an Access Key.</p>
+                <p>• Access Key can be generated with X days validity. User redeems to get that many days of unlimited orders.</p>
+                <p>• Admin can also directly grant access to any user with custom expiry days.</p>
+            </div>
+        </div>
+        <!-- Settings -->
+        <div id="settings" class="page">
+            <div class="page-header"><div><div class="page-title">Settings</div><div class="page-subtitle">API Configuration & Service IDs</div></div></div>
+            <div class="settings-grid">
+                <div class="card">
+                    <div class="card-title">🔌 API Connection</div>
+                    <div class="form-group">
+                        <label class="form-label">API URL</label>
+                        <input type="text" id="apiUrl" placeholder="https://yourpanel.com/api/v2">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">API Key</label>
+                        <input type="password" id="apiKey" placeholder="Enter your API key">
+                    </div>
+                    <button class="btn btn-secondary" style="width:100%;margin-bottom:10px" onclick="testConnection()">🔍 Test Connection</button>
+                    <button class="btn btn-primary" onclick="saveSettings()">💾 Save API Settings</button>
+                    <div class="api-status-box" id="apiStatus"></div>
+                </div>
+                <div class="card">
+                    <div class="card-title">🆔 Service IDs (for external panel)</div>
+                    <div class="id-fields-grid">
+                        <div class="form-group"><label class="form-label">VIEWS Service ID</label><input type="text" id="viewsId" placeholder="e.g., 123"></div>
+                        <div class="form-group"><label class="form-label">LIKES Service ID</label><input type="text" id="likesId" placeholder="e.g., 124"></div>
+                        <div class="form-group"><label class="form-label">SHARES Service ID</label><input type="text" id="sharesId" placeholder="e.g., 125"></div>
+                        <div class="form-group"><label class="form-label">SAVES Service ID</label><input type="text" id="savesId" placeholder="e.g., 126"></div>
+                        <div class="form-group"><label class="form-label">COMMENTS Service ID</label><input type="text" id="commentsId" placeholder="e.g., 127"></div>
+                        <div class="form-group"><label class="form-label">General Service ID</label><input type="text" id="serviceId" placeholder="Fallback service ID"></div>
+                    </div>
+                    <button class="btn btn-primary" onclick="saveServiceIds()" style="margin-top:10px">💾 Save Service IDs</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">📡 Panel Status</div>
+                <div class="svc-info-row"><span>Panel URL</span><span id="st-url">Not set</span></div>
+                <div class="svc-info-row"><span>Connection Status</span><span id="st-conn"><span class="badge badge-danger">Offline</span></span></div>
+                <div class="svc-info-row"><span>Panel Balance</span><span id="st-bal">₹ 0</span></div>
+                <div class="svc-info-row"><span>Last Sync</span><span id="st-sync">Never</span></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ========== SMM PANEL API INTEGRATION ==========
+    let smmApiConfig = { url: '', key: '' };
+    let smmApiConnected = false;
+    
+    // Fetch balance from SMM Panel
+    async function fetchSMMBalance() {
+        if (!smmApiConfig.url || !smmApiConfig.key) return null;
+        try {
+            const formData = new FormData();
+            formData.append('key', smmApiConfig.key);
+            formData.append('action', 'balance');
+            
+            const response = await fetch(smmApiConfig.url, {
+                method: 'POST',
+                body: formData,
+                timeout: 8000
+            });
+            
+            if (!response.ok) throw new Error('API Error: ' + response.status);
+            const data = await response.json();
+            
+            if (data.error) {
+                console.error('SMM API Error:', data.error);
+                return null;
+            }
+            
+            return {
+                balance: parseFloat(data.balance || 0),
+                currency: data.currency || 'USD'
+            };
+        } catch (error) {
+            console.error('Failed to fetch SMM balance:', error);
+            return null;
+        }
+    }
+    
+    // Add order to SMM Panel
+    async function addOrderToSMM(serviceId, link, quantity, runs = 1, interval = 60) {
+        if (!smmApiConfig.url || !smmApiConfig.key) {
+            showToast('SMM Panel API not configured', true);
+            return null;
+        }
+        
+        try {
+            const formData = new FormData();
+            formData.append('key', smmApiConfig.key);
+            formData.append('action', 'add');
+            formData.append('service', serviceId);
+            formData.append('link', link);
+            formData.append('quantity', quantity);
+            formData.append('runs', runs);
+            formData.append('interval', interval);
+            
+            const response = await fetch(smmApiConfig.url, {
+                method: 'POST',
+                body: formData,
+                timeout: 8000
+            });
+            
+            if (!response.ok) throw new Error('API Error: ' + response.status);
+            const data = await response.json();
+            
+            if (data.error) {
+                showToast('SMM Error: ' + data.error, true);
+                return null;
+            }
+            
+            return data.order || data.order_id;
+        } catch (error) {
+            console.error('Failed to add order to SMM:', error);
+            showToast('Failed to add order to SMM Panel: ' + error.message, true);
+            return null;
+        }
+    }
+    
+    // Get order status from SMM Panel
+    async function getOrderStatusFromSMM(orderId) {
+        if (!smmApiConfig.url || !smmApiConfig.key) return null;
+        try {
+            const formData = new FormData();
+            formData.append('key', smmApiConfig.key);
+            formData.append('action', 'status');
+            formData.append('order', orderId);
+            
+            const response = await fetch(smmApiConfig.url, {
+                method: 'POST',
+                body: formData,
+                timeout: 8000
+            });
+            
+            if (!response.ok) throw new Error('API Error: ' + response.status);
+            const data = await response.json();
+            
+            if (data.error) return null;
+            return data;
+        } catch (error) {
+            console.error('Failed to get order status:', error);
+            return null;
+        }
+    }
+    
+    // Test SMM Panel connection
+    async function testConnection() {
+        const url = document.getElementById('apiUrl').value.trim();
+        const key = document.getElementById('apiKey').value.trim();
+        const st = document.getElementById('apiStatus');
+        
+        if (!url || !key) {
+            st.className = 'api-status-box err';
+            st.style.display = 'block';
+            st.innerHTML = '⚠️ Please enter API URL and Key';
+            return;
+        }
+        
+        st.className = 'api-status-box';
+        st.style.display = 'block';
+        st.innerHTML = '<span class="spinner"></span> Connecting...';
+        
+        try {
+            const formData = new FormData();
+            formData.append('key', key);
+            formData.append('action', 'balance');
+            
+            const response = await fetch(url, {
+                method: 'POST',
+                body: formData,
+                timeout: 8000
+            });
+            
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            const data = await response.json();
+            
+            if (data.error) {
+                st.className = 'api-status-box err';
+                st.innerHTML = '❌ API Error: ' + data.error;
+                return;
+            }
+            
+            st.className = 'api-status-box ok';
+            st.innerHTML = '✅ Connected! Balance: ' + data.balance + ' ' + (data.currency || 'USD');
+            document.getElementById('st-conn').innerHTML = '<span class="badge badge-success">Online</span>';
+            document.getElementById('st-bal').textContent = data.balance + ' ' + (data.currency || 'USD');
+            document.getElementById('st-sync').textContent = new Date().toLocaleTimeString();
+            showToast('✅ Panel connection successful!');
+            smmApiConnected = true;
+        } catch (error) {
+            st.className = 'api-status-box err';
+            st.innerHTML = '❌ Connection failed: ' + error.message;
+            smmApiConnected = false;
+        }
+    }
+    
+    // Save API settings
+    function saveSettings() {
+        const apiUrl = document.getElementById('apiUrl').value.trim();
+        const apiKey = document.getElementById('apiKey').value.trim();
+        
+        if (!apiUrl || !apiKey) {
+            showToast('Please enter both API URL and Key', true);
+            return;
+        }
+        
+        smmApiConfig = { url: apiUrl, key: apiKey };
+        localStorage.setItem('smm_api_url', apiUrl);
+        localStorage.setItem('smm_api_key', apiKey);
+        document.getElementById('st-url').innerText = apiUrl;
+        showToast('✅ API settings saved');
+    }
+    
+    function saveServiceIds() {
+        const ids = {
+            viewsId: document.getElementById('viewsId').value,
+            likesId: document.getElementById('likesId').value,
+            sharesId: document.getElementById('sharesId').value,
+            savesId: document.getElementById('savesId').value,
+            commentsId: document.getElementById('commentsId').value,
+            serviceId: document.getElementById('serviceId').value
+        };
+        localStorage.setItem('smm_service_ids', JSON.stringify(ids));
+        showToast('✅ Service IDs saved');
+    }
+    
+    function loadSettingsFromLocal() {
+        const savedUrl = localStorage.getItem('smm_api_url') || '';
+        const savedKey = localStorage.getItem('smm_api_key') || '';
+        document.getElementById('apiUrl').value = savedUrl;
+        document.getElementById('apiKey').value = savedKey;
+        document.getElementById('st-url').innerText = savedUrl || 'Not set';
+        
+        if (savedUrl && savedKey) {
+            smmApiConfig = { url: savedUrl, key: savedKey };
+        }
+        
+        const savedIds = localStorage.getItem('smm_service_ids');
+        if (savedIds) {
+            const ids = JSON.parse(savedIds);
+            document.getElementById('viewsId').value = ids.viewsId || '';
+            document.getElementById('likesId').value = ids.likesId || '';
+            document.getElementById('sharesId').value = ids.sharesId || '';
+            document.getElementById('savesId').value = ids.savesId || '';
+            document.getElementById('commentsId').value = ids.commentsId || '';
+            document.getElementById('serviceId').value = ids.serviceId || '';
+        }
+    }
+    
+    // ========== EXISTING CODE (Modified for SMM Integration) ==========
+    
+    let currentUser = { id: '', userId: '', isAdmin: false, isAuthorized: false, orderCount: 0, accessExpiry: null };
+    let allTemplates = [];
+    let allOrders = [];
+    let currentTemplateId = null;
+    let masterSteps = [];
+    let chartInstance = null;
+    
+    function showToast(msg, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.className = isError ? 'show' : 'show';
+        toast.style.background = isError ? 'var(--red)' : 'var(--green)';
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+    
+    function showPage(page, evt) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(page).classList.add('active');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        const target = evt?.target || (evt instanceof HTMLElement ? evt : window.event?.target);
+        target?.classList.add('active');
+    }
+    
+    async function initUser() {
+        let userId = localStorage.getItem('smm_user_id');
+        if (!userId) {
+            userId = 'user_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('smm_user_id', userId);
+        }
+        currentUser.id = userId;
+        currentUser.userId = userId.substring(0, 12);
+        
+        const userRef = window.doc(window.db, 'users', userId);
+        const userSnap = await window.getDoc(userRef);
+        
+        if (!userSnap.exists()) {
+            const usersSnap = await window.getDocs(window.collection(window.db, 'users'));
+            const isFirstUser = usersSnap.size === 0;
+            
+            await window.setDoc(userRef, {
+                userId: currentUser.userId,
+                isAdmin: isFirstUser,
+                isAuthorized: true,
+                orderCount: 0,
+                createdAt: new Date().toISOString()
+            });
+            
+            currentUser.isAdmin = isFirstUser;
+            currentUser.isAuthorized = true;
+        } else {
+            const data = userSnap.data();
+            currentUser.isAdmin = data.isAdmin || false;
+            currentUser.isAuthorized = data.isAuthorized !== false;
+            currentUser.orderCount = data.orderCount || 0;
+            currentUser.accessExpiry = data.accessExpiry;
+        }
+        
+        if (currentUser.isAdmin) {
+            document.getElementById('adminNavItem').style.display = 'flex';
+        }
+        
+        updateAccessWarning();
+    }
+    
+    function hasActiveAccess() {
+        if (!currentUser.accessExpiry) return false;
+        return new Date(currentUser.accessExpiry) > new Date();
+    }
+    
+    function canPlaceOrder() {
+        if (hasActiveAccess()) return true;
+        return currentUser.orderCount < 3;
+    }
+    
+    function updateAccessWarning() {
+        const warning = document.getElementById('accessWarning');
+        const authWarning = document.getElementById('authWarning');
+        
+        if (!currentUser.isAuthorized) {
+            authWarning.style.display = 'block';
+            warning.style.display = 'none';
+        } else if (!canPlaceOrder()) {
+            warning.style.display = 'block';
+            authWarning.style.display = 'none';
+        } else {
+            warning.style.display = 'none';
+            authWarning.style.display = 'none';
+        }
+    }
+    
+    async function updateUserOrderCount() {
+        const userRef = window.doc(window.db, 'users', currentUser.id);
+        await window.updateDoc(userRef, { orderCount: currentUser.orderCount });
+    }
+    
+    async function setUserAccessExpiry(userId, days) {
+        const expiry = new Date();
+        expiry.setDate(expiry.getDate() + parseInt(days));
+        const userRef = window.doc(window.db, 'users', userId);
+        await window.updateDoc(userRef, { accessExpiry: expiry.toISOString() });
+        if (userId === currentUser.id) {
+            currentUser.accessExpiry = expiry.toISOString();
+            updateAccessWarning();
+        }
+    }
+    
+    async function updateDashboardAccessStatus() {
+        const statusDiv = document.getElementById('accessStatus');
+        if (hasActiveAccess()) {
+            const expiryDate = new Date(currentUser.accessExpiry);
+            statusDiv.innerHTML = `✅ <strong>Active Access</strong><br>Expires: ${expiryDate.toLocaleDateString()}`;
+        } else {
+            const remaining = 3 - currentUser.orderCount;
+            statusDiv.innerHTML = `⚠️ <strong>Free Trial</strong><br>Free orders remaining: ${remaining}`;
+        }
+    }
+    
+    async function generateAccessKey() {
+        if (!currentUser.isAdmin) return;
+        const days = document.getElementById('keyValidDays').value || 30;
+        const code = 'KEY-' + Math.random().toString(36).substr(2, 12).toUpperCase();
+        
+        await window.addDoc(window.collection(window.db, 'accessKeys'), {
+            code, validDays: parseInt(days), used: false, createdAt: new Date().toISOString()
+        });
+        
+        showToast(`✅ Key generated: ${code}`);
+        loadAccessKeysList();
+    }
+    
+    async function loadAccessKeysList() {
+        if (!currentUser.isAdmin) return;
+        const snap = await window.getDocs(window.collection(window.db, 'accessKeys'));
+        const keys = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        
+        const container = document.getElementById('accessKeysList');
+        if (keys.length === 0) {
+            container.innerHTML = '<p>No keys generated yet.</p>';
+            return;
+        }
+        
+        container.innerHTML = keys.map(k => `
+            <div style="padding:8px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center">
+                <div><strong>${k.code}</strong><br><small>${k.used ? '✅ Used by ' + k.usedBy : '❌ Unused'} | Valid: ${k.validDays} days</small></div>
+                <button class="btn btn-danger" onclick="deleteAccessKey('${k.id}')">Delete</button>
+            </div>
+        `).join('');
+    }
+    
+    async function deleteAccessKey(keyId) {
+        if (!currentUser.isAdmin) return;
+        await window.deleteDoc(window.doc(window.db, 'accessKeys', keyId));
+        showToast('Access key deleted');
+        loadAccessKeysList();
+    }
+    
+    async function redeemAccessKey() {
+        if (hasActiveAccess()) {
+            showToast('You already have active access!', false);
+            return;
+        }
+        const code = document.getElementById('accessKeyInput').value.trim().toUpperCase();
+        if (!code) { showToast('Enter access key', true); return; }
+        const q = window.query(window.collection(window.db, 'accessKeys'), window.where('code', '==', code), window.where('used', '==', false));
+        const snap = await window.getDocs(q);
+        if (snap.empty) {
+            showToast('Invalid or already used access key', true);
+            return;
+        }
+        const keyDoc = snap.docs[0];
+        const validDays = keyDoc.data().validDays || 30;
+        await window.updateDoc(window.doc(window.db, 'accessKeys', keyDoc.id), { used: true, usedBy: currentUser.id, usedAt: new Date().toISOString() });
+        await setUserAccessExpiry(currentUser.id, validDays);
+        showToast(`✅ Access Key Redeemed! You have ${validDays} days of unlimited orders.`);
+        document.getElementById('accessKeyInput').value = '';
+        updateAccessWarning();
+        updateDashboardAccessStatus();
+    }
+    
+    async function grantAccessToUser(userId, days) {
+        if (!currentUser.isAdmin) return;
+        await setUserAccessExpiry(userId, days);
+        showToast(`✅ Access granted for ${days} days`);
+        loadUsersList();
+    }
+    
+    async function loadUsersList() {
+        if (!currentUser.isAdmin) return;
+        const usersSnap = await window.getDocs(window.collection(window.db, 'users'));
+        const users = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const container = document.getElementById('usersList');
+        if (users.length === 0) {
+            container.innerHTML = '<p>No users found.</p>';
+            return;
+        }
+        container.innerHTML = users.map(user => {
+            const expiryDate = user.accessExpiry ? new Date(user.accessExpiry) : null;
+            const isActive = expiryDate && expiryDate > new Date();
+            const expiryText = expiryDate ? (isActive ? `Expires: ${expiryDate.toLocaleDateString()}` : 'Expired') : 'No Access';
+            return `
+            <div class="user-row">
+                <div><strong>${user.userId}</strong></div>
+                <div>Admin: ${user.isAdmin ? '✅' : '❌'}</div>
+                <div>Orders: ${user.orderCount || 0}</div>
+                <div>Access: ${isActive ? '✅ Active' : '❌ Inactive'}<br><small>${expiryText}</small></div>
+                <div>
+                    ${!user.isAdmin ? `<button class="btn btn-${user.isAuthorized ? 'danger' : 'success'}" onclick="toggleUserAuth('${user.id}', ${!user.isAuthorized})">${user.isAuthorized ? 'Unauthorize' : 'Authorize'}</button>` : ''}
+                    ${!user.isAdmin ? `
+                        <div style="display:inline-flex; gap:5px; margin-left:8px">
+                            <input type="number" id="days_${user.id}" placeholder="Days" style="width:60px" class="inline-input" value="30">
+                            <button class="btn btn-primary" onclick="grantAccessToUser('${user.id}', document.getElementById('days_${user.id}').value)">Grant</button>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+            `;
+        }).join('');
+    }
+    
+    async function toggleUserAuth(userId, newAuthStatus) {
+        if (!currentUser.isAdmin) return showToast('Admin only', true);
+        if (userId === currentUser.id) {
+            showToast('You cannot change your own authorization', true);
+            return;
+        }
+        const userRef = window.doc(window.db, 'users', userId);
+        await window.updateDoc(userRef, { isAuthorized: newAuthStatus });
+        showToast(`User ${userId.substring(0, 6)} is now ${newAuthStatus ? 'authorized' : 'unauthorized'}`);
+        loadUsersList();
+    }
+    
+    // ========== TEMPLATES ==========
+    async function saveTemplateToFirebase() {
+        if (!currentUser.isAuthorized) return showToast('Unauthorized', true);
+        const name = document.getElementById('templateName').value.trim();
+        if (!name) return showToast('Template Name required', true);
+        const url = document.getElementById('targetUrl').value;
+        if (!url) return showToast('Target URL required', true);
+        const data = {
+            userId: currentUser.id, name, url,
+            logic: document.getElementById('graphLogic').value,
+            totalHours: document.getElementById('totalHours').value,
+            targetViews: document.getElementById('targetViews').value,
+            minViews: document.getElementById('minViews').value,
+            maxViews: document.getElementById('maxViews').value,
+            autoGap: document.getElementById('autoGapToggle').checked,
+            minGap: document.getElementById('minGap').value,
+            maxGap: document.getElementById('maxGap').value,
+            totalLikes: document.getElementById('totalLikes').value,
+            minLikes: document.getElementById('minLikes').value,
+            maxLikes: document.getElementById('maxLikes').value,
+            totalShares: document.getElementById('totalShares').value,
+            minShares: document.getElementById('minShares').value,
+            maxShares: document.getElementById('maxShares').value,
+            totalSaves: document.getElementById('totalSaves').value,
+            minSaves: document.getElementById('minSaves').value,
+            maxSaves: document.getElementById('maxSaves').value,
+            totalComments: document.getElementById('totalComments').value,
+            minComments: document.getElementById('minComments').value,
+            maxComments: document.getElementById('maxComments').value,
+            createdAt: new Date().toISOString()
+        };
+        const docRef = await window.addDoc(window.collection(window.db, 'templates'), data);
+        currentTemplateId = docRef.id;
+        showToast(`✅ Template "${name}" saved`);
+        await loadTemplateDropdown();
+        document.getElementById('templateSelect').value = currentTemplateId;
+        await loadTemplateFromFirebase();
+        if (document.getElementById('history').classList.contains('active')) renderTemplatesList();
+    }
+    
+    async function loadTemplateDropdown() {
+        const q = window.query(window.collection(window.db, 'templates'), window.where('userId', '==', currentUser.id));
+        const snap = await window.getDocs(q);
+        allTemplates = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        const sel = document.getElementById('templateSelect');
+        sel.innerHTML = '<option value="">-- Select a Template --</option>' + allTemplates.map(t => `<option value="${t.id}">${t.name || t.url.substring(0, 30)}</option>`).join('');
+        if (currentTemplateId && allTemplates.some(t => t.id === currentTemplateId)) sel.value = currentTemplateId;
+    }
+    
+    async function loadTemplateFromFirebase() {
+        const id = document.getElementById('templateSelect').value;
+        if (!id) { currentTemplateId = null; return; }
+        currentTemplateId = id;
+        const t = allTemplates.find(t => t.id === id);
+        if (t) {
+            document.getElementById('templateName').value = t.name || '';
+            document.getElementById('targetUrl').value = t.url || '';
+            document.getElementById('graphLogic').value = t.logic || 'linear';
+            document.getElementById('totalHours').value = t.totalHours || '';
+            document.getElementById('targetViews').value = t.targetViews || '';
+            document.getElementById('minViews').value = t.minViews || 50;
+            document.getElementById('maxViews').value = t.maxViews || 300;
+            document.getElementById('autoGapToggle').checked = t.autoGap !== false;
+            toggleGap();
+            document.getElementById('minGap').value = t.minGap || '';
+            document.getElementById('maxGap').value = t.maxGap || '';
+            document.getElementById('totalLikes').value = t.totalLikes || '';
+            document.getElementById('minLikes').value = t.minLikes || '';
+            document.getElementById('maxLikes').value = t.maxLikes || '';
+            document.getElementById('totalShares').value = t.totalShares || '';
+            document.getElementById('minShares').value = t.minShares || '';
+            document.getElementById('maxShares').value = t.maxShares || '';
+            document.getElementById('totalSaves').value = t.totalSaves || '';
+            document.getElementById('minSaves').value = t.minSaves || '';
+            document.getElementById('maxSaves').value = t.maxSaves || '';
+            document.getElementById('totalComments').value = t.totalComments || '';
+            document.getElementById('minComments').value = t.minComments || '';
+            document.getElementById('maxComments').value = t.maxComments || '';
+            document.getElementById('orderName').value = t.name || '';
+            generateAll();
+        }
+    }
+    
+    async function renderTemplatesList() {
+        const container = document.getElementById('templatesListContainer');
+        if (!container) return;
+        const q = window.query(window.collection(window.db, 'templates'), window.where('userId', '==', currentUser.id));
+        const snap = await window.getDocs(q);
+        const templates = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        if (templates.length === 0) {
+            container.innerHTML = '<p>No templates saved yet. Go to New Order and save a template.</p>';
+            return;
+        }
+        container.innerHTML = templates.map(t => `
+            <div class="template-card" onclick="viewTemplateOrders('${t.id}')">
+                <h4>📄 ${escapeHtml(t.name || 'Unnamed')}</h4>
+                <p>🔗 ${escapeHtml(t.url || 'No URL')}</p>
+                <p>📅 ${new Date(t.createdAt).toLocaleDateString() || 'Recently'}</p>
+                <p>⚙️ Logic: ${t.logic || 'linear'}</p>
+            </div>
+        `).join('');
+    }
+    
+    function escapeHtml(str) {
+        if (!str) return '';
+        return str.replace(/[&<>]/g, function (m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        });
+    }
+    
+    async function viewTemplateOrders(templateId) {
+        const template = allTemplates.find(t => t.id === templateId);
+        if (!template) return;
+        document.getElementById('detailTemplateName').innerText = `Orders for: ${template.name || 'Template'}`;
+        document.getElementById('templateInfo').innerHTML = `
+            <div><strong>Name:</strong> ${escapeHtml(template.name)}</div>
+            <div><strong>URL:</strong> ${escapeHtml(template.url)}</div>
+            <div><strong>Logic:</strong> ${template.logic}</div>
+            <div><strong>Created:</strong> ${new Date(template.createdAt).toLocaleString()}</div>
+        `;
+        const q = window.query(window.collection(window.db, 'orders'), window.where('templateId', '==', templateId), window.orderBy('createdAt', 'desc'));
+        const snap = await window.getDocs(q);
+        const orders = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        const tbody = document.getElementById('detailOrdersBody');
+        if (!orders.length) {
+            tbody.innerHTML = '<tr><td colspan="5">No orders for this template</td></tr>';
+        } else {
+            tbody.innerHTML = orders.map(o => `
+                <tr>
+                    <td>${escapeHtml(o.orderName || '—')}</td>
+                    <td>${escapeHtml(o.url || '—')}</td>
+                    <td>${o.quantity || 0}</td>
+                    <td><span class="badge badge-info">${o.status || 'Pending'}</span></td>
+                    <td>${o.date || '—'}</td>
+                </tr>
+            `).join('');
+        }
+        showPage('templateDetail');
+    }
+    
+    // ========== ORDERS WITH SMM INTEGRATION ==========
+    async function loadOrdersFromFirebase() {
+        const q = window.query(window.collection(window.db, 'orders'), window.orderBy('createdAt', 'desc'));
+        const snap = await window.getDocs(q);
+        allOrders = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderHistoryTable(allOrders);
+    }
+    
+    async function saveOrderToFirebase(orderData) {
+        if (!currentUser.isAuthorized) return showToast('Unauthorized', true);
+        await window.addDoc(window.collection(window.db, 'orders'), { ...orderData, userId: currentUser.id, createdAt: new Date().toISOString() });
+        if (!hasActiveAccess()) {
+            currentUser.orderCount++;
+            await updateUserOrderCount();
+        }
+        updateAccessWarning();
+        updateDashboardAccessStatus();
+        loadOrdersFromFirebase();
+        showToast('✅ Order saved to cloud');
+    }
+    
+    async function confirmOrder() {
+        if (!currentUser.isAuthorized) return showToast('Unauthorized', true);
+        if (!currentTemplateId) return showToast('Please select a template first', true);
+        if (!masterSteps.length) return showToast('Generate plan first', true);
+        
+        if (!canPlaceOrder()) {
+            showToast('You have no active access and no free orders left. Please redeem an Access Key.', true);
+            return;
+        }
+        
+        const url = document.getElementById('targetUrl').value;
+        if (!url) return showToast('Enter URL', true);
+        const template = allTemplates.find(t => t.id === currentTemplateId);
+        const templateName = template ? template.name : 'Unknown';
+        let orderName = document.getElementById('orderName').value.trim();
+        if (!orderName) orderName = templateName;
+        const totalViews = parseInt(document.getElementById('targetViews').value) || 0;
+        
+        // ===== SEND TO SMM PANEL =====
+        if (smmApiConfig.url && smmApiConfig.key) {
+            const viewsServiceId = document.getElementById('viewsId').value || document.getElementById('serviceId').value;
+            if (!viewsServiceId) {
+                showToast('Service ID not configured. Go to Settings and add Service IDs.', true);
+                return;
+            }
+            
+            showToast('📤 Sending order to SMM Panel...');
+            const smmOrderId = await addOrderToSMM(viewsServiceId, url, totalViews);
+            
+            if (!smmOrderId) {
+                showToast('Failed to send order to SMM Panel', true);
+                return;
+            }
+            
+            showToast(`✅ Order #${smmOrderId} sent to SMM Panel!`);
+        }
+        
+        await window.updateDoc(window.doc(window.db, 'templates', currentTemplateId), { url: url });
+        const tIndex = allTemplates.findIndex(t => t.id === currentTemplateId);
+        if (tIndex !== -1) allTemplates[tIndex].url = url;
+        
+        await saveOrderToFirebase({
+            orderName, templateName, templateId: currentTemplateId, url, quantity: totalViews,
+            status: 'Pending', date: new Date().toLocaleDateString()
+        });
+        showToast(`✅ Order "${orderName}" confirmed`);
+        await resetPageKeepTemplate();
+    }
+    
+    async function resetPageKeepTemplate() {
+        const templateIdToKeep = currentTemplateId;
+        document.getElementById('dripForm').reset();
+        document.getElementById('autoGapToggle').checked = true;
+        toggleGap();
+        masterSteps = [];
+        if (chartInstance) chartInstance.data.datasets.forEach(d => d.data = []);
+        chartInstance.update();
+        document.getElementById('historyContainer').style.display = 'none';
+        document.getElementById('actionBar').style.display = 'none';
+        document.getElementById('stepCounter').innerText = '0';
+        document.getElementById('displayFinalHours').innerText = '0h';
+        ['l', 'sh', 'sv', 'c'].forEach(t => document.getElementById(t + 'Steps').innerText = 'Steps: 0');
+        document.getElementById('templateName').value = '';
+        document.getElementById('orderName').value = '';
+        document.getElementById('targetUrl').value = '';
+        if (templateIdToKeep) {
+            document.getElementById('templateSelect').value = templateIdToKeep;
+            await loadTemplateFromFirebase();
+        } else {
+            document.getElementById('templateSelect').value = '';
+            currentTemplateId = null;
+        }
+    }
+    
+    function renderHistoryTable(orders) {
+        const tbody = document.getElementById('historyBody');
+        tbody.innerHTML = orders.slice(0, 20).map(o => `
+            <tr>
+                <td>${escapeHtml(o.orderName || '—')}</td>
+                <td>${escapeHtml(o.templateName || '—')}</td>
+                <td>${escapeHtml(o.url || '—')}</td>
+                <td>${o.quantity || 0}</td>
+                <td><span class="badge badge-info">${o.status || 'Pending'}</span></td>
+                <td>${o.date || 'Today'}</td>
+            </tr>
+        `).join('');
+        const recentTbody = document.querySelector('#recent-table tbody');
+        if (recentTbody) recentTbody.innerHTML = orders.slice(0, 5).map(o => `<tr><td>${escapeHtml(o.orderName || '—')}</td><td>${escapeHtml(o.templateName || '—')}</td><td><span class="badge badge-info">${o.status || 'Pending'}</span></td></tr>`).join('');
+    }
+    
+    async function refreshDashboard() {
+        await loadOrdersFromFirebase();
+        const total = allOrders.length;
+        const completed = allOrders.filter(o => o.status === 'Completed').length;
+        const rate = total ? Math.round(completed / total * 100) : 0;
+        const active = allOrders.filter(o => o.status === 'In Progress').length;
+        document.getElementById('dash-total').innerText = total;
+        document.getElementById('dash-rate').innerText = rate + '%';
+        document.getElementById('dash-active').innerText = active;
+        
+        // Fetch SMM Panel balance
+        const balance = await fetchSMMBalance();
+        if (balance) {
+            document.getElementById('dash-balance').innerText = balance.balance.toFixed(2) + ' ' + balance.currency;
+            document.getElementById('sidebar-balance').innerText = balance.balance.toFixed(2) + ' ' + balance.currency;
+            document.getElementById('apiConnectionStatus').innerHTML = `✅ <strong>Connected</strong><br>Balance: ${balance.balance.toFixed(2)} ${balance.currency}`;
+        } else {
+            document.getElementById('dash-balance').innerText = '₹ 0';
+            document.getElementById('apiConnectionStatus').innerHTML = '❌ SMM Panel not connected. Configure API in Settings.';
+        }
+        
+        updateDashboardAccessStatus();
+    }
+    
+    // ========== DRIP CORE (unchanged) ==========
+    function toggleGap() { const auto = document.getElementById('autoGapToggle').checked; document.getElementById('minGap').disabled = auto; document.getElementById('maxGap').disabled = auto; }
+    function formatTime(m) { let h = Math.floor(m / 60), min = m % 60; return h > 0 ? `${h}h ${min}m` : `${min}m`; }
+    function getRand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; }
+    function initDripChart() { const ctx = document.getElementById('dripChart').getContext('2d'); if (chartInstance) chartInstance.destroy(); chartInstance = new Chart(ctx, { type: 'line', data: { datasets: [{ label: 'Views', data: [], borderColor: '#3b82f6', fill: true, stepped: true, yAxisID: 'y' }, { label: 'Likes', data: [], borderColor: '#ef4444', stepped: true, yAxisID: 'y1' }, { label: 'Shares', data: [], borderColor: '#10b981', stepped: true, yAxisID: 'y1' }, { label: 'Saves', data: [], borderColor: '#f59e0b', stepped: true, yAxisID: 'y1' }, { label: 'Comments', data: [], borderColor: '#a855f7', stepped: true, yAxisID: 'y1' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'linear', ticks: { callback: v => formatTime(v) } }, y: { beginAtZero: true }, y1: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false } } } } }) }
+    function createBaseTimeline() {
+        const logic = document.getElementById('graphLogic').value;
+        const targetV = parseInt(document.getElementById('targetViews').value) || 0;
+        const inputHours = parseInt(document.getElementById('totalHours').value) || 0;
+        const minV = parseInt(document.getElementById('minViews').value) || 10;
+        const maxV = parseInt(document.getElementById('maxViews').value) || 100;
+        const autoGap = document.getElementById('autoGapToggle').checked;
+        let minG = autoGap ? 2 : (parseInt(document.getElementById('minGap').value) || 5);
+        let maxG = autoGap ? 15 : (parseInt(document.getElementById('maxGap').value) || 30);
+        document.getElementById('activeLogicDisplay').innerText = logic.toUpperCase();
+        let vAcc = 0, temp = [], totalGap = 0;
+        let limit = targetV > 0 ? 5000 : 25;
+        for (let i = 0; i < limit; i++) {
+            let progress = targetV > 0 ? (vAcc / targetV) : (i / limit);
+            let intensity = 1.0;
+            if (logic === 'sigmoid') intensity = Math.sin(progress * Math.PI);
+            else if (logic === 'gaussian') intensity = 0.4 + Math.random() * 0.6;
+            else if (logic === 'timebased') intensity = Math.pow(Math.sin(progress * Math.PI), 2);
+            else intensity = 0.5;
+            let val = Math.floor(minV + intensity * (maxV - minV));
+            let varRand = Math.floor((Math.random() - 0.5) * (maxV - minV) * 0.1);
+            val = Math.min(maxV, Math.max(minV, val + varRand));
+            if (targetV > 0 && vAcc + val > targetV) val = targetV - vAcc;
+            if (val < 1 && targetV > 0) break;
+            let gap = i === 0 ? 0 : getRand(minG, maxG);
+            vAcc += val; totalGap += gap;
+            temp.push({ v: val, rawGap: gap });
+            if (targetV > 0 && vAcc >= targetV) break;
+        }
+        let finalAcc = 0, targetMin = inputHours * 60;
+        masterSteps = temp.map(s => {
+            let scaled = s.rawGap;
+            if (inputHours > 0 && totalGap > 0) scaled = Math.round((s.rawGap / totalGap) * targetMin);
+            finalAcc += scaled;
+            return { ...s, gap: scaled, time: finalAcc, l: 0, sh: 0, sv: 0, c: 0 };
+        });
+        document.getElementById('displayFinalHours').innerText = formatTime(finalAcc);
+        document.getElementById('stepCounter').innerText = masterSteps.length;
+    }
+    function refreshMetric(type) {
+        const map = { l: 'Likes', sh: 'Shares', sv: 'Saves', c: 'Comments' };
+        let total = parseInt(document.getElementById(`total${map[type]}`).value) || 0;
+        let min = parseInt(document.getElementById(`min${map[type]}`).value) || 1;
+        let max = parseInt(document.getElementById(`max${map[type]}`).value) || 5;
+        masterSteps.forEach(s => s[type] = 0);
+        if (total > 0) {
+            let rem = total;
+            let idxs = [...Array(masterSteps.length).keys()].sort(() => Math.random() - 0.5);
+            for (let i of idxs) {
+                if (rem <= 0) break;
+                let v = getRand(min, max);
+                if (v > rem) v = rem;
+                masterSteps[i][type] = v; rem -= v;
+            }
+            if (rem > 0) masterSteps[masterSteps.length - 1][type] += rem;
+        }
+        document.getElementById(type + 'Steps').innerText = `Steps: ${masterSteps.filter(s => s[type] > 0).length}`;
+        updateUI();
+    }
+    function generateAll() { createBaseTimeline(); ['l', 'sh', 'sv', 'c'].forEach(refreshMetric); updateUI(); document.getElementById('actionBar').style.display = 'flex'; }
+    function updateUI() {
+        if (!masterSteps.length) return;
+        let sums = { v: 0, l: 0, sh: 0, sv: 0, c: 0 }, rows = '', ds = [[], [], [], [], []];
+        masterSteps.forEach((s, i) => {
+            sums.v += s.v; sums.l += s.l; sums.sh += s.sh; sums.sv += s.sv; sums.c += s.c;
+            ds[0].push({ x: s.time, y: sums.v }); ds[1].push({ x: s.time, y: sums.l }); ds[2].push({ x: s.time, y: sums.sh }); ds[3].push({ x: s.time, y: sums.sv }); ds[4].push({ x: s.time, y: sums.c });
+            rows += `<tr><td>#${i + 1}</td><td>${formatTime(s.time)}</td><td>${s.gap}m</td><td>+${s.v}</td><td>${s.l || '—'}</td><td>${s.sh || '—'}</td><td>${s.sv || '—'}</td><td>${s.c || '—'}</td></tr>`;
+        });
+        document.getElementById('scheduleBody').innerHTML = rows;
+        document.getElementById('historyContainer').style.display = 'block';
+        if (chartInstance) ds.forEach((data, idx) => chartInstance.data.datasets[idx].data = data); chartInstance.update();
+    }
+    function resetAll() {
+        document.getElementById('dripForm').reset();
+        document.getElementById('autoGapToggle').checked = true;
+        toggleGap();
+        masterSteps = [];
+        if (chartInstance) chartInstance.data.datasets.forEach(d => d.data = []);
+        chartInstance.update();
+        document.getElementById('historyContainer').style.display = 'none';
+        document.getElementById('actionBar').style.display = 'none';
+        document.getElementById('stepCounter').innerText = '0';
+        document.getElementById('displayFinalHours').innerText = '0h';
+        ['l', 'sh', 'sv', 'c'].forEach(t => document.getElementById(t + 'Steps').innerText = 'Steps: 0');
+        document.getElementById('templateName').value = '';
+        document.getElementById('orderName').value = '';
+        document.getElementById('targetUrl').value = '';
+        currentTemplateId = null;
+        document.getElementById('templateSelect').value = '';
+    }
+    
+    function submitBulk() { const lines = document.getElementById('bulkInput').value.split('\n').filter(l => l.trim()); showToast(`${lines.length} bulk orders simulated`); }
+    function initHomeChart() { new Chart(document.getElementById('homeChart'), { type: 'bar', data: { labels: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], datasets: [{ label: 'Orders', data: [12, 19, 15, 27, 22, 34, 28], backgroundColor: '#3b82f6' }] } }); }
+    function initDonut() { new Chart(document.getElementById('donutChart'), { type: 'doughnut', data: { labels: ['Instagram', 'YouTube', 'TikTok'], datasets: [{ data: [45, 30, 25], backgroundColor: ['#3b82f6', '#10b981', '#f59e0b'] }] } }); }
+    
+    window.onload = async () => {
+        initHomeChart(); initDonut(); initDripChart(); toggleGap();
+        loadSettingsFromLocal();
+        await initUser();
+        await loadTemplateDropdown();
+        await refreshDashboard();
+        if (currentUser.isAdmin) { loadUsersList(); loadAccessKeysList(); }
+    };
+    
+    // Expose globals
+    window.showPage = showPage; window.generateAll = generateAll; window.refreshMetric = refreshMetric; window.toggleGap = toggleGap; window.confirmOrder = confirmOrder; window.resetAll = resetAll; window.saveTemplateToFirebase = saveTemplateToFirebase; window.loadTemplateFromFirebase = loadTemplateFromFirebase; window.testConnection = testConnection; window.submitBulk = submitBulk; window.toggleUserAuth = toggleUserAuth; window.viewTemplateOrders = viewTemplateOrders; window.saveSettings = saveSettings; window.saveServiceIds = saveServiceIds; window.generateAccessKey = generateAccessKey; window.loadAccessKeysList = loadAccessKeysList; window.deleteAccessKey = deleteAccessKey; window.redeemAccessKey = redeemAccessKey; window.grantAccessToUser = grantAccessToUser;
+</script>
+</body>
+</html>

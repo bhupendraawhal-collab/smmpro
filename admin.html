@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SMMPro — Admin Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, getDocs, query, orderBy, doc, updateDoc, getDoc, setDoc, where, deleteDoc } from "https://www.gstatic.com/firebasejs/10.8.0/firebase-firestore.js";
+        
+       const firebaseConfig = {
+  apiKey: "AIzaSyA7DixVcqvRvGDH50xOa9raGmU8O4trEjs",
+  authDomain: "smmpro-graph.firebaseapp.com",
+  projectId: "smmpro-graph",
+  storageBucket: "smmpro-graph.firebasestorage.app",
+  messagingSenderId: "698555639570",
+  appId: "1:698555639570:web:314b0ad0d27f82ffef35cb",
+  measurementId: "G-YXKS989P01"
+};
+
+        
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        
+        window.db = db;
+        window.collection = collection;
+        window.addDoc = addDoc;
+        window.getDocs = getDocs;
+        window.query = query;
+        window.orderBy = orderBy;
+        window.doc = doc;
+        window.updateDoc = updateDoc;
+        window.getDoc = getDoc;
+        window.setDoc = setDoc;
+        window.where = where;
+        window.deleteDoc = deleteDoc;
+    </script>
+    <style>
+        :root{
+            --bg:#0a0c10;
+            --surface:#12151c;
+            --surface2:#1a1f2b;
+            --border:#ffffff12;
+            --accent:#3b82f6;
+            --accent2:#22d3ee;
+            --accent3:#a78bfa;
+            --green:#10b981;
+            --orange:#f59e0b;
+            --red:#ef4444;
+            --text:#f1f5f9;
+            --muted:#64748b;
+            --muted2:#94a3b8;
+            --font:'DM Sans',sans-serif;
+            --mono:'Space Mono',monospace;
+            --r:10px;
+            --r2:14px;
+        }
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{background:var(--bg);color:var(--text);font-family:var(--font);font-size:14px;min-height:100vh}
+        body::before{content:'';position:fixed;inset:0;background:radial-gradient(ellipse 60% 40% at 20% 20%,#3b82f620,transparent),radial-gradient(ellipse 50% 50% at 80% 80%,#a78bfa18,transparent);pointer-events:none;z-index:0}
+        .layout{display:flex;min-height:100vh;position:relative;z-index:1}
+        .sidebar{width:240px;background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;position:fixed;height:100vh;z-index:10}
+        .logo{padding:24px 20px 20px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--border)}
+        .logo-icon{width:32px;height:32px;background:linear-gradient(135deg,var(--accent),var(--accent3));border-radius:8px;display:flex;align-items:center;justify-content:center;font-family:var(--mono);font-weight:700;color:#fff}
+        .logo-text{font-family:var(--mono);font-size:14px;font-weight:700;letter-spacing:-0.5px}
+        .logo-text span{color:var(--accent2)}
+        .nav{padding:16px 12px;flex:1;display:flex;flex-direction:column;gap:4px}
+        .nav-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:var(--r);cursor:pointer;color:var(--muted2);font-size:13px;transition:.15s;border:1px solid transparent;text-decoration:none}
+        .nav-item:hover{background:var(--surface2);color:var(--text)}
+        .nav-item.active{background:linear-gradient(135deg,#3b82f618,#a78bfa12);color:var(--text);border-color:var(--border)}
+        .sidebar-footer{padding:16px 12px;border-top:1px solid var(--border)}
+        .balance-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px}
+        .balance-label{font-size:11px;color:var(--muted);text-transform:uppercase;font-family:var(--mono)}
+        .balance-val{font-size:20px;font-weight:600;color:var(--accent2);font-family:var(--mono);margin-top:4px}
+        .main{margin-left:240px;flex:1;padding:28px 30px;min-height:100vh}
+        .page{display:none;animation:fadeIn .25s ease}
+        .page.active{display:block}
+        @keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+        .page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+        .page-title{font-size:20px;font-weight:600}
+        .page-subtitle{font-size:13px;color:var(--muted);margin-top:2px}
+        .header-badge{background:var(--surface2);border:1px solid var(--border);border-radius:20px;padding:5px 14px;font-size:12px;color:var(--muted2);font-family:var(--mono)}
+        .metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px}
+        .metric{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:18px;transition:.2s}
+        .metric:hover{border-color:var(--accent)40;transform:translateY(-1px)}
+        .m-label{font-size:11px;color:var(--muted);text-transform:uppercase;font-family:var(--mono);margin-bottom:8px}
+        .m-val{font-size:26px;font-weight:600;font-family:var(--mono)}
+        .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:20px;margin-bottom:16px}
+        .card-title{font-size:14px;font-weight:500;margin-bottom:16px;display:flex;align-items:center;gap:8px}
+        .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+        .tbl{width:100%;border-collapse:collapse}
+        .tbl th{font-size:11px;text-transform:uppercase;color:var(--muted);font-family:var(--mono);padding:8px 12px;border-bottom:1px solid var(--border);text-align:left}
+        .tbl td{padding:10px 12px;border-bottom:1px solid var(--border);color:var(--muted2);font-size:13px}
+        .tbl tr:hover td{background:var(--surface2);color:var(--text)}
+        .badge{display:inline-flex;align-items:center;gap:4px;padding:3px 10px;border-radius:20px;font-size:11px;font-family:var(--mono)}
+        .badge::before{content:'';width:5px;height:5px;border-radius:50%;background:currentColor}
+        .badge-success{background:#10b98120;color:#10b981;border:1px solid #10b98130}
+        .badge-info{background:#3b82f620;color:#3b82f6;border:1px solid #3b82f630}
+        .badge-warning{background:#f59e0b20;color:#f59e0b}
+        .badge-danger{background:#ef444420;color:#ef4444}
+        .form-group{margin-bottom:16px}
+        .form-label{font-size:12px;color:var(--muted);font-family:var(--mono);text-transform:uppercase;margin-bottom:6px;display:block}
+        input,select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:10px 14px;color:var(--text);font-family:var(--font);font-size:13px;outline:none}
+        input:focus,select:focus{border-color:var(--accent)}
+        .btn{padding:10px 20px;border-radius:var(--r);border:none;cursor:pointer;font-size:13px;font-weight:500;display:inline-flex;align-items:center;gap:6px}
+        .btn-primary{background:var(--accent);color:#fff}
+        .btn-secondary{background:var(--surface2);color:var(--text);border:1px solid var(--border)}
+        .btn-success{background:var(--green);color:#fff}
+        .btn-danger{background:var(--red);color:#fff}
+        .btn-small{padding:6px 12px;font-size:12px}
+        #toast{position:fixed;bottom:24px;right:24px;background:var(--green);color:#fff;padding:12px 20px;border-radius:var(--r);transform:translateY(80px);opacity:0;transition:.3s;z-index:999}
+        #toast.show{transform:translateY(0);opacity:1}
+        .flex-between{display:flex;justify-content:space-between;align-items:center}
+        .user-row{display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid var(--border);flex-wrap:wrap;gap:10px}
+        .warning-banner{background:var(--red);color:white;padding:10px;border-radius:var(--r);margin-bottom:16px;text-align:center}
+        .inline-input{width:80px;margin-left:8px;padding:4px;border-radius:4px;background:var(--surface);border:1px solid var(--border);color:white}
+        .admin-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px}
+        .stat-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r2);padding:16px;text-align:center}
+        .stat-number{font-size:24px;font-weight:600;color:var(--accent2);font-family:var(--mono)}
+        .stat-label{font-size:11px;color:var(--muted);text-transform:uppercase;margin-top:8px}
+        .key-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:12px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center}
+        .key-code{font-family:var(--mono);font-weight:600;color:var(--accent2)}
+        .user-card{background:var(--surface2);border:1px solid var(--border);border-radius:var(--r);padding:16px;margin-bottom:12px}
+        .user-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+        .user-info{font-size:12px;color:var(--muted2);margin-bottom:8px}
+        .user-actions{display:flex;gap:8px;flex-wrap:wrap}
+    </style>
+</head>
+<body>
+<div id="toast"></div>
+<div class="layout">
+    <div class="sidebar">
+        <div class="logo"><div class="logo-icon">S</div><div class="logo-text">SMM<span>Pro</span></div></div>
+        <nav class="nav" id="mainNav">
+            <a class="nav-item" onclick="showPage('dashboard')">🏠 Dashboard</a>
+            <a class="nav-item" onclick="showPage('users')">👥 Users</a>
+            <a class="nav-item" onclick="showPage('keys')">🔑 Access Keys</a>
+            <a class="nav-item" onclick="showPage('orders')">📦 Orders</a>
+            <a class="nav-item" onclick="showPage('settings')">⚙️ Settings</a>
+        </nav>
+        <div class="sidebar-footer"><div class="balance-card"><div class="balance-label">Admin Status</div><div class="balance-val" id="admin-status">👑 Admin</div></div></div>
+    </div>
+    <div class="main">
+        <!-- Dashboard -->
+        <div id="dashboard" class="page active">
+            <div class="page-header"><div><div class="page-title">Admin Dashboard</div><div class="page-subtitle">System Overview & Management</div></div></div>
+            <div class="admin-stats">
+                <div class="stat-box">
+                    <div class="stat-number" id="stat-users">0</div>
+                    <div class="stat-label">Total Users</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" id="stat-orders">0</div>
+                    <div class="stat-label">Total Orders</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" id="stat-keys">0</div>
+                    <div class="stat-label">Access Keys</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-number" id="stat-active">0</div>
+                    <div class="stat-label">Active Users</div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">📊 Recent Activity</div>
+                <table class="tbl">
+                    <thead><tr><th>User</th><th>Action</th><th>Time</th><th>Status</th></tr></thead>
+                    <tbody id="activity-log"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Users Management -->
+        <div id="users" class="page">
+            <div class="page-header"><div><div class="page-title">User Management</div><div class="page-subtitle">Manage users, permissions & access</div></div></div>
+            <div class="card">
+                <div class="card-title">👥 All Users</div>
+                <div id="users-container">Loading users...</div>
+            </div>
+        </div>
+
+        <!-- Access Keys Management -->
+        <div id="keys" class="page">
+            <div class="page-header"><div><div class="page-title">Access Keys</div><div class="page-subtitle">Generate and manage time-limited access keys</div></div></div>
+            <div class="card">
+                <div class="card-title">➕ Generate New Key</div>
+                <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+                    <div>
+                        <label class="form-label">Valid for (days):</label>
+                        <input type="number" id="keyDays" value="30" style="width:100px">
+                    </div>
+                    <div>
+                        <label class="form-label">Quantity:</label>
+                        <input type="number" id="keyQuantity" value="1" style="width:100px">
+                    </div>
+                    <button class="btn btn-primary" onclick="generateMultipleKeys()" style="margin-top:20px">Generate Keys</button>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">🔑 Generated Keys</div>
+                <div id="keys-container">Loading keys...</div>
+            </div>
+        </div>
+
+        <!-- Orders Management -->
+        <div id="orders" class="page">
+            <div class="page-header"><div><div class="page-title">Orders</div><div class="page-subtitle">View and manage all orders</div></div></div>
+            <div class="card">
+                <div class="card-title">📋 All Orders</div>
+                <table class="tbl">
+                    <thead><tr><th>Order ID</th><th>User</th><th>URL</th><th>Quantity</th><th>Status</th><th>Date</th><th>Action</th></tr></thead>
+                    <tbody id="orders-container"></tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- Settings -->
+        <div id="settings" class="page">
+            <div class="page-header"><div><div class="page-title">Settings</div><div class="page-subtitle">System Configuration</div></div></div>
+            <div class="card">
+                <div class="card-title">⚙️ Admin Settings</div>
+                <div class="form-group">
+                    <label class="form-label">System Name</label>
+                    <input type="text" id="systemName" value="SMMPro Dashboard">
+                </div>
+                <div class="form-group">
+                    <label class="form-label">Default Free Orders</label>
+                    <input type="number" id="freeOrders" value="3">
+                </div>
+                <button class="btn btn-primary" onclick="saveSystemSettings()">Save Settings</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let currentAdmin = { id: '', isAdmin: false };
+    let allUsers = [];
+    let allKeys = [];
+    let allOrders = [];
+
+    function showToast(msg, isError = false) {
+        const toast = document.getElementById('toast');
+        toast.textContent = msg;
+        toast.className = isError ? 'show' : 'show';
+        toast.style.background = isError ? 'var(--red)' : 'var(--green)';
+        setTimeout(() => toast.classList.remove('show'), 3000);
+    }
+
+    function showPage(page) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.getElementById(page).classList.add('active');
+    }
+
+    async function initAdmin() {
+        let adminId = localStorage.getItem('admin_id');
+        if (!adminId) {
+            adminId = 'admin_' + Math.random().toString(36).substr(2, 9);
+            localStorage.setItem('admin_id', adminId);
+        }
+        currentAdmin.id = adminId;
+        currentAdmin.isAdmin = true;
+        
+        const adminRef = window.doc(window.db, 'admins', adminId);
+        const adminSnap = await window.getDoc(adminRef);
+        
+        if (!adminSnap.exists()) {
+            await window.setDoc(adminRef, {
+                adminId: adminId,
+                createdAt: new Date().toISOString()
+            });
+        }
+        
+        loadDashboardData();
+    }
+
+    async function loadDashboardData() {
+        const usersSnap = await window.getDocs(window.collection(window.db, 'users'));
+        allUsers = usersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        
+        const ordersSnap = await window.getDocs(window.collection(window.db, 'orders'));
+        allOrders = ordersSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        
+        const keysSnap = await window.getDocs(window.collection(window.db, 'accessKeys'));
+        allKeys = keysSnap.docs.map(d => ({ id: d.id, ...d.data() }));
+        
+        updateDashboardStats();
+    }
+
+    function updateDashboardStats() {
+        document.getElementById('stat-users').innerText = allUsers.length;
+        document.getElementById('stat-orders').innerText = allOrders.length;
+        document.getElementById('stat-keys').innerText = allKeys.length;
+        
+        const activeUsers = allUsers.filter(u => {
+            if (!u.accessExpiry) return false;
+            return new Date(u.accessExpiry) > new Date();
+        }).length;
+        document.getElementById('stat-active').innerText = activeUsers;
+    }
+
+    async function loadUsers() {
+        const container = document.getElementById('users-container');
+        if (allUsers.length === 0) {
+            container.innerHTML = '<p>No users found.</p>';
+            return;
+        }
+        
+        container.innerHTML = allUsers.map(user => {
+            const expiryDate = user.accessExpiry ? new Date(user.accessExpiry) : null;
+            const isActive = expiryDate && expiryDate > new Date();
+            return `
+            <div class="user-card">
+                <div class="user-header">
+                    <div>
+                        <strong>${user.userId || user.id.substring(0, 8)}</strong>
+                        ${user.isAdmin ? '<span class="badge badge-info">Admin</span>' : ''}
+                        ${user.isAuthorized ? '<span class="badge badge-success">Authorized</span>' : '<span class="badge badge-danger">Unauthorized</span>'}
+                    </div>
+                    <div>
+                        ${isActive ? '<span class="badge badge-success">Active Access</span>' : '<span class="badge badge-warning">No Access</span>'}
+                    </div>
+                </div>
+                <div class="user-info">
+                    📋 Orders: ${user.orderCount || 0} | 📅 Created: ${user.createdAt ? new Date(user.createdAt).toLocaleDateString() : 'N/A'}
+                </div>
+                ${isActive ? `<div class="user-info">⏰ Access expires: ${expiryDate.toLocaleDateString()}</div>` : ''}
+                <div class="user-actions">
+                    <button class="btn btn-${user.isAuthorized ? 'danger' : 'success'} btn-small" onclick="toggleUserAuth('${user.id}', ${!user.isAuthorized})">
+                        ${user.isAuthorized ? 'Unauthorize' : 'Authorize'}
+                    </button>
+                    <input type="number" id="days_${user.id}" placeholder="Days" style="width:60px;padding:6px" value="30">
+                    <button class="btn btn-primary btn-small" onclick="grantAccess('${user.id}', document.getElementById('days_${user.id}').value)">Grant Access</button>
+                    <button class="btn btn-danger btn-small" onclick="deleteUser('${user.id}')">Delete</button>
+                </div>
+            </div>
+            `;
+        }).join('');
+    }
+
+    async function toggleUserAuth(userId, newStatus) {
+        const userRef = window.doc(window.db, 'users', userId);
+        await window.updateDoc(userRef, { isAuthorized: newStatus });
+        showToast(`User ${newStatus ? 'authorized' : 'unauthorized'}`);
+        await loadDashboardData();
+        loadUsers();
+    }
+
+    async function grantAccess(userId, days) {
+        if (!days || days < 1) {
+            showToast('Please enter valid days', true);
+            return;
+        }
+        const expiry = new Date();
+        expiry.setDate(expiry.getDate() + parseInt(days));
+        const userRef = window.doc(window.db, 'users', userId);
+        await window.updateDoc(userRef, { accessExpiry: expiry.toISOString() });
+        showToast(`✅ Access granted for ${days} days`);
+        await loadDashboardData();
+        loadUsers();
+    }
+
+    async function deleteUser(userId) {
+        if (confirm('Are you sure? This will delete all user data.')) {
+            await window.deleteDoc(window.doc(window.db, 'users', userId));
+            showToast('User deleted');
+            await loadDashboardData();
+            loadUsers();
+        }
+    }
+
+    async function generateMultipleKeys() {
+        const days = document.getElementById('keyDays').value || 30;
+        const quantity = document.getElementById('keyQuantity').value || 1;
+        
+        for (let i = 0; i < parseInt(quantity); i++) {
+            const code = 'KEY-' + Math.random().toString(36).substr(2, 12).toUpperCase();
+            await window.addDoc(window.collection(window.db, 'accessKeys'), {
+                code, validDays: parseInt(days), used: false, createdAt: new Date().toISOString()
+            });
+        }
+        showToast(`✅ ${quantity} keys generated`);
+        await loadDashboardData();
+        loadKeys();
+    }
+
+    async function loadKeys() {
+        const container = document.getElementById('keys-container');
+        if (allKeys.length === 0) {
+            container.innerHTML = '<p>No keys generated yet.</p>';
+            return;
+        }
+        
+        const unused = allKeys.filter(k => !k.used);
+        const used = allKeys.filter(k => k.used);
+        
+        let html = '<h3 style="margin-top:20px;margin-bottom:10px">Unused Keys (' + unused.length + ')</h3>';
+        html += unused.map(k => `
+            <div class="key-box">
+                <div>
+                    <div class="key-code">${k.code}</div>
+                    <div style="font-size:11px;color:var(--muted)">Valid: ${k.validDays} days</div>
+                </div>
+                <button class="btn btn-danger btn-small" onclick="deleteKey('${k.id}')">Delete</button>
+            </div>
+        `).join('');
+        
+        html += '<h3 style="margin-top:20px;margin-bottom:10px">Used Keys (' + used.length + ')</h3>';
+        html += used.map(k => `
+            <div class="key-box">
+                <div>
+                    <div class="key-code">${k.code}</div>
+                    <div style="font-size:11px;color:var(--muted)">Used by: ${k.usedBy ? k.usedBy.substring(0, 8) : 'Unknown'} on ${k.usedAt ? new Date(k.usedAt).toLocaleDateString() : 'N/A'}</div>
+                </div>
+            </div>
+        `).join('');
+        
+        container.innerHTML = html;
+    }
+
+    async function deleteKey(keyId) {
+        if (confirm('Delete this key?')) {
+            await window.deleteDoc(window.doc(window.db, 'accessKeys', keyId));
+            showToast('Key deleted');
+            await loadDashboardData();
+            loadKeys();
+        }
+    }
+
+    async function loadOrders() {
+        const container = document.getElementById('orders-container');
+        if (allOrders.length === 0) {
+            container.innerHTML = '<tr><td colspan="7">No orders found.</td></tr>';
+            return;
+        }
+        
+        container.innerHTML = allOrders.map(o => `
+            <tr>
+                <td>${o.id.substring(0, 8)}</td>
+                <td>${o.userId ? o.userId.substring(0, 8) : 'Unknown'}</td>
+                <td>${o.url ? o.url.substring(0, 30) : 'N/A'}</td>
+                <td>${o.quantity || 0}</td>
+                <td><span class="badge badge-info">${o.status || 'Pending'}</span></td>
+                <td>${o.date || 'N/A'}</td>
+                <td><button class="btn btn-danger btn-small" onclick="deleteOrder('${o.id}')">Delete</button></td>
+            </tr>
+        `).join('');
+    }
+
+    async function deleteOrder(orderId) {
+        if (confirm('Delete this order?')) {
+            await window.deleteDoc(window.doc(window.db, 'orders', orderId));
+            showToast('Order deleted');
+            await loadDashboardData();
+            loadOrders();
+        }
+    }
+
+    function saveSystemSettings() {
+        const systemName = document.getElementById('systemName').value;
+        const freeOrders = document.getElementById('freeOrders').value;
+        localStorage.setItem('systemName', systemName);
+        localStorage.setItem('freeOrders', freeOrders);
+        showToast('✅ Settings saved');
+    }
+
+    window.onload = async () => {
+        await initAdmin();
+        document.getElementById('users-container').addEventListener('click', () => {});
+    };
+
+    // Expose functions
+    window.showPage = showPage;
+    window.loadUsers = loadUsers;
+    window.loadKeys = loadKeys;
+    window.loadOrders = loadOrders;
+    window.toggleUserAuth = toggleUserAuth;
+    window.grantAccess = grantAccess;
+    window.deleteUser = deleteUser;
+    window.generateMultipleKeys = generateMultipleKeys;
+    window.deleteKey = deleteKey;
+    window.deleteOrder = deleteOrder;
+    window.saveSystemSettings = saveSystemSettings;
+</script>
+</body>
+</html>
